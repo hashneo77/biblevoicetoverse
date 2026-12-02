@@ -268,6 +268,8 @@ export function MainApp({ isDark, theme, onToggleTheme, onSetTheme, sessionPrefi
             stepMediaRef.current('prev')
           } else if (cr?.verse > 1) {
             showVerseRef.current({ ...cr, verse: cr.verse - 1 }, { addToRecent: false, rangeNav: true })
+          } else if (!cr && cccShownRef.current > 1) {
+            handleSelectCCCRef.current(cccShownRef.current - 1, { addToRecent: false })   // catechism: previous paragraph
           }
         } else {
           const { songState: ss, currentRef: cr } = stateRef.current
@@ -277,6 +279,8 @@ export function MainApp({ isDark, theme, onToggleTheme, onSetTheme, sessionPrefi
             stepMediaRef.current('next')
           } else if (cr) {
             showVerseRef.current({ ...cr, verse: cr.verse + 1 }, { addToRecent: false, rangeNav: true })
+          } else if (cccShownRef.current) {
+            handleSelectCCCRef.current(cccShownRef.current + 1, { addToRecent: false })   // catechism: next paragraph
           }
         }
       }
