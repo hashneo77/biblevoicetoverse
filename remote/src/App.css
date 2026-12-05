@@ -107,8 +107,9 @@ html, body, #root {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
-  height: 56px;
+  /* viewport-fit=cover draws under the iPhone status bar / Dynamic Island, so reserve that space */
+  padding: env(safe-area-inset-top) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+  height: calc(56px + env(safe-area-inset-top));
   background: #0b3d91;
   color: #fff;
   flex-shrink: 0;
