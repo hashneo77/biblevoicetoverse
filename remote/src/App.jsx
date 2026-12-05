@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { ref, set, push, onValue, get, update } from 'firebase/database';
+import { ref, set, push, onValue, get, update, runTransaction } from 'firebase/database';
 import { httpsCallable } from 'firebase/functions';
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { EventFrame, FRAME_FONTS, frameItems } from './EventFrame';
@@ -486,6 +486,65 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
     ];
     return () => offs.forEach(off => off());
   }, []);
+
+  // Recent: the last slide of each Mass book, prayer and song. Taken from what is on screen, so slides
+  // the display stepped to with ◀ ▶ are included. One entry each: recentLast/<id>
+  const RECENT_LAST_PATH = `${P}/recentLast`;
+  const [recentLast, setRecentLast] = useState([]);
+  useEffect(() => {
+    const save = (id, entry) => runTransaction(ref(db, `${RECENT_LAST_PATH}/${id}`),
+      old => (old && old.ts >= entry.ts ? undefined : entry)).catch(() => {});
+    const saveSong = async (v) => {
+      if (!v?.filename || !v.ts) return;
+      const slideIdx = v.slideIdx ?? 0;
+      let title = v.filename, text = '';
+      try {
+        const song = parseLyrics(await loadLyrics(`lyrics-text/${v.filename}.txt`));
+        title = song.title || title;
+        text = song.slides[slideIdx]?.text || '';
+      } catch { /* list it without the words */ }
+      save(`song_${v.filename}`, { type: 'song', filename: v.filename, slideIdx, title, text, ts: v.ts });
+    };
+    const offs = [
+      onValue(ref(db, RECENT_LAST_PATH), snap => setRecentLast(
+        Object.entries(snap.val() || {}).map(([id, d]) => ({ id, ...d })).sort((a, b) => b.ts - a.ts))),
+      onValue(ref(db, `${P}/currentMedia`), snap => {
+        const v = snap.val();
+        if (v?.seq?.kind !== 'holyMass' || !v.ts) return;
+        save(`mass_${v.seq.path.split('/').pop()}`, {
+          type: 'holyMass', mediaType: v.type, seq: v.seq, label: v.label || '', text: v.text || null,
+          url: v.url || null, role: v.role || null, people: !!v.people, lang: v.seq.lang || null, ts: v.ts,
+        });
+      }),
+      onValue(ref(db, `${P}/currentSong`), snap => saveSong(snap.val())),
+      onValue(ref(db, `${P}/liveSlide`), snap => { if (snap.val()?.type === 'song') saveSong(snap.val()); }),
+    ];
+    return () => offs.forEach(off => off());
+  }, []);
+
+  // Only what this account may use, in the chosen language (songs show in every language)
+  const allowedLast = recentLast.filter(r => {
+    if (r.type === 'song') return can.songs;
+    const section = Object.values(HOLY_MASS_SECTIONS).find(x => x.path === r.seq?.path);
+    return section && (section.group === 'prayers' ? can.prayers : can.holyMass);
+  });
+  const shownLast = allowedLast.filter(r => recentLang === 'all' || r.type === 'song' || (recentLang === 'ml') === (r.lang === 'ML'));
+
+  const resendLast = async (r) => {
+    if (frozen) return;
+    try {
+      if (r.type === 'song') {
+        await set(ref(db, `${P}/currentSong`), { filename: r.filename, slideIdx: r.slideIdx, ts: Date.now() });
+      } else {
+        await set(ref(db, `${P}/currentMedia`), r.mediaType === 'text'
+          ? { type: 'text', text: r.text, role: r.role || null, people: !!r.people, label: r.label, lang: r.lang || null, ts: Date.now(), seq: r.seq }
+          : { type: 'image', url: r.url, name: r.label, ts: Date.now(), seq: r.seq });
+      }
+      const name = r.type === 'song' ? `♪ ${r.title}` : r.label;
+      setSent(name);
+      setTimeout(() => setSent(null), 2000);
+    } catch (e) { setError('Send failed: ' + e.message); }
+  };
 
   // Media
   const [mediaView, setMediaView] = useState(false);
@@ -1443,7 +1502,8 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
     setHolyMassView(false); setHolyMassSection(null); setHolyMassOpenKey(null); setPlanViewId(null); setPlanEditId(null);
     setSlidesView(false); setOpenDeckKey(null); setDeckDraft(null);
     setVoiceView(false);
-    setSongsView(false); setSelectedSong(null); setSongQuery('');
+    setSongsView(false); setSelectedSong(null); setSongQuery(''); setAddSongView(false);
+    setSearchView(false); setSearchResults(null); setSearchQuery('');
     setView('testament'); setTestament(null); setSelectedBook(null);
     setSelectedBookKey(null); setSelectedChapter(null);
     setChapters([]); setVerses([]); setSelectedCccRange(null);
@@ -1737,7 +1797,8 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
         );
       })()}
 
-      <main className={`app-main${frozen && holyMassView ? ' mass-locked' : ''}`}>
+      {/* The lock overlay sits beside the scrolling area, not inside it, so it always covers the screen */}
+      <div className="app-body">
         {frozen && !holyMassView && (
           <div className="freeze-overlay">
             <LockIcon locked size={28} />
@@ -1745,6 +1806,7 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
             <span className="freeze-overlay-hint">Tap the lock button to unfreeze</span>
           </div>
         )}
+      <main className={`app-main${frozen && holyMassView ? ' mass-locked' : ''}`}>
         {error && (
           <div className="error-banner" onClick={() => setError(null)}>
             {error} · tap to dismiss
@@ -2494,7 +2556,7 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
         {!songsView && !searchView && !mediaView && !settingsView && !holyMassView && !slidesView && !voiceView && view === 'testament' && (
           booksLoading
             ? <CenterSpinner />
-            : <div className="testament-grid">
+            : <div className="testament-grid home-grid">
                 {can.bible && <>
                 <button className="testament-btn" onClick={() => selectTestament('OT')}>
                   <span className="testament-label">Old Testament</span>
@@ -2509,11 +2571,11 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
                   <span className="testament-label" style={{ fontFamily: 'serif' }}>CCC</span>
                   <span className="testament-count">2865 paragraphs</span>
                 </button>}
-                {(can.bible || can.ccc) && <button className="testament-btn recent-testament-btn" onClick={() => setView('recent')}>
+                {(can.bible || can.ccc || can.songs || can.holyMass || can.prayers) && <button className="testament-btn recent-testament-btn" onClick={() => setView('recent')}>
                   <ClockIcon />
                   <span className="testament-label">Recent</span>
                   <span className="testament-count">
-                    {recentSent.length > 0 ? `${recentSent.length} sent this session` : 'Nothing sent yet'}
+                    {recentSent.length + allowedLast.length > 0 ? `${recentSent.length + allowedLast.length} recent` : 'Nothing sent yet'}
                   </span>
                 </button>}
                 {can.aiSearch && <button
@@ -2574,7 +2636,7 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
 
         {/* ── Recent sent items ── */}
         {!songsView && !searchView && !mediaView && !settingsView && !holyMassView && !slidesView && !voiceView && view === 'recent' && (
-          recentSent.length === 0
+          recentSent.length === 0 && allowedLast.length === 0
             ? <p className="search-status">Nothing sent yet this session.</p>
             : <>
               <div className="recent-lang-filter" role="group" aria-label="Filter by language">
@@ -2582,7 +2644,22 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
                   <button key={id} className={`recent-lang-chip${recentLang === id ? ' active' : ''}`} onClick={() => setRecentLang(id)}>{label}</button>
                 ))}
               </div>
-              {shownRecent.length === 0 && <p className="search-status">Nothing in this language yet.</p>}
+              {shownRecent.length === 0 && shownLast.length === 0 && <p className="search-status">Nothing in this language yet.</p>}
+              {shownLast.length > 0 && <>
+                <p className="section-heading">Last slide · Mass, prayers & songs</p>
+                <ul className="search-results">
+                  {shownLast.map(r => (
+                    <li key={r.id}>
+                      <button className="search-result-btn" onClick={() => resendLast(r)}>
+                        <span className="result-ref">{r.type === 'song' ? `♪ ${r.title} (${r.slideIdx + 1})` : r.label}</span>
+                        {r.text && <span className="result-text recent-last-text">{r.text}</span>}
+                        <span className="result-reason">tap to send again</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>}
+              {shownRecent.length > 0 && shownLast.length > 0 && <p className="section-heading">Bible & CCC</p>}
               <ul className="search-results">
                 {shownRecent.map((r, i) => (
                   <li key={i}>
@@ -2692,6 +2769,7 @@ function RemoteApp({ sessionPrefix, userEmail, isOwner, onSwitchSession }) {
               </>
         )}
       </main>
+      </div>
 
       {sent && (
         <div className="toast">

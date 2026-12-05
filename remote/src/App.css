@@ -467,6 +467,7 @@ html, body, #root {
 .freeze-btn-on:active { background: #b91c1c; }
 
 /* ── Freeze overlay ── */
+.app-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .app-main { position: relative; }
 
 .freeze-overlay {
@@ -481,6 +482,7 @@ html, body, #root {
   gap: 10px;
   color: #fff;
   pointer-events: all;
+  touch-action: none;   /* no scrolling the page behind while locked */
   cursor: not-allowed;
   backdrop-filter: blur(2px);
 }
@@ -1748,3 +1750,13 @@ html, body, #root {
 .holy-mass-thumb-text { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; font-family: 'Noto Serif Malayalam', serif; font-size: 13px; line-height: 1.5; color: #374151; background: #fff; overflow: hidden; aspect-ratio: 3 / 4; }
 
 .mass-bar-lang { min-width: 44px; font-weight: 700; }
+
+/* Recent: last Mass / prayer / song slide, a few lines is enough to recognise it */
+.recent-last-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
+
+/* Home screen: smaller tiles, three to a row on a phone */
+.testament-grid.home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 0; }
+.testament-grid.home-grid .testament-btn { aspect-ratio: auto; min-height: 104px; gap: 4px; padding: 10px 4px; border-radius: 14px; }
+.testament-grid.home-grid .testament-label { font-size: 14px; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; }
+.testament-grid.home-grid .testament-count { font-size: 10px; line-height: 1.3; max-width: 100%; overflow-wrap: anywhere; }
+@media (min-width: 700px) { .testament-grid.home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

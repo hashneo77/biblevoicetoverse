@@ -1251,7 +1251,6 @@ export function MainApp({ isDark, theme, onToggleTheme, onSetTheme, sessionPrefi
           theme={theme}
           isMassMode={!!massPart}
           massRole={massPart?.role}
-          massPeople={!!massPart?.people}
         />
 
         <RecentVerses

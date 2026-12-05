@@ -24,7 +24,6 @@ export const VerseStage = forwardRef(function VerseStage(
     bgImageOpacity,
     massRole,   // Holy Mass slide: speaker label, e.g. 'കാർമി.' / 'C.'
     massNote,   // Holy Mass slide: pink heading / rubric shown above the words
-    massPeople, // Holy Mass slide spoken by the People: words shown in the highlight colour
     isMassMode,
     canEdit = true,   // "Edit text on the display" feature
     theme,        // colour theme from themes.js: bg, text, ref, role, glow
@@ -192,7 +191,7 @@ export const VerseStage = forwardRef(function VerseStage(
           className={`
             leading-relaxed outline-none cursor-text rounded px-1 font-bold
             ${isMalayalam ? 'font-malayalam' : 'font-verse'}
-            ${isMassMode && massPeople ? (isDark ? 'text-amber-300' : 'text-amber-700') : (isDark ? 'text-slate-100' : 'text-slate-800')}
+            ${isDark ? 'text-slate-100' : 'text-slate-800'}
           `}
           style={{
             fontSize: `min(${fontSize}px, 9vw)`,
@@ -200,7 +199,7 @@ export const VerseStage = forwardRef(function VerseStage(
             textShadow: isDark
               ? '0 0 10px rgba(255,255,255,0.15), 0 0 24px rgba(251,191,36,0.12), 0 2px 4px rgba(0,0,0,0.9)'
               : '0 0 8px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.12)',
-            ...(theme ? { color: isMassMode && massPeople ? theme.role : theme.text, textShadow: theme.glow } : {}),
+            ...(theme ? { color: theme.text, textShadow: theme.glow } : {}),
           }}
         />
       </div>

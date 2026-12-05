@@ -39,10 +39,10 @@ export const THEMES = [
   },
   {
     id: 'violet', label: 'Lent Violet', dark: true,
-    bg: 'radial-gradient(ellipse at 50% 30%, #4c1d95 0%, #2e1065 55%, #1a0840 100%)',
-    text: '#f5f3ff', ref: '#f0abfc', role: '#fde68a',
+    bg: 'radial-gradient(ellipse at 50% 30%, #35126e 0%, #1f0a48 55%, #11052a 100%)',
+    text: '#f5f3ff', ref: '#fde68a', role: '#fde68a',
     glow: '0 0 14px rgba(216,180,254,0.25), 0 2px 4px rgba(0,0,0,0.85)',
-    refGlow: '0 0 12px rgba(240,171,252,0.45), 0 1px 3px rgba(0,0,0,0.9)',
+    refGlow: '0 2px 4px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.8)',
   },
   {
     id: 'parchment', label: 'Parchment', dark: false,
